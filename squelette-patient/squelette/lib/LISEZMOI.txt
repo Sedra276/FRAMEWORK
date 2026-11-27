@@ -1,0 +1,15 @@
+Jars a placer dans ce dossier lib/ (deja presents dans ton projet framework) :
+
+  gson-2.x.jar             (Sprint 6 : @RestAPI)
+  postgresql-42.x.jar      (JDBC PostgreSQL)
+
+Pour la compilation, deploy.sh utilise aussi $TOMCAT/lib/* (servlet-api.jar).
+Tomcat 10 ou plus obligatoire (le framework utilise jakarta.servlet.*).
+servlet-api.jar n'est PAS copie dans WEB-INF/lib (Tomcat le fournit).
+
+Pour les QR codes (generes a la creation d'un patient ET par ./qrcode.sh) :
+
+  core-3.x.jar             (ZXing : generation du QR code)
+  javase-3.x.jar           (ZXing : ecriture en image JPG)
+  (Maven : com.google.zxing:core et com.google.zxing:javase, meme version, ex. 3.5.3)
+  deploy.sh les copie dans le WAR : ils sont donc OBLIGATOIRES pour deployer.
