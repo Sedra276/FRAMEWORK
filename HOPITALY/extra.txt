@@ -1,0 +1,40 @@
+Projet extra
+
+antecedent medical :
+framework antsika no anaovana anazy fa raha tena tsy vita de atao spring-boot fa mihena ny bareme
+
+id unique associe a un qr code->url(en php)
+
+mandeha ny symptomes de man
+->miantso web service any am java->info non complet no ao 
+fa raha miditra am plateforem ka mscan qr code/mampiidtra identifiant vo mahazo infos rehetra
+
+modele an prediction/classification  manontany modele tsika aveo oe zao no mahazo azy
+
+gestion patient fostiny aloh:
+	-etat civil,id unique
+	-crud
+	-role 3 au min (publique)
+	-protegena le appliaction(login,mdp)->2 profil=medecin&patient
+	-programme autonome = main, miconnecte... = apache tsotra la, migenrer qrcode sy url.. atao localhost...... pas en dure, manan jpeg de apetraka cdn
+
+asina architecture micro-service:zarazaraina le fonctionnalites ngezabe de lasa manana bundle ,.war maro2 mifampiresaka par api-> de raha amboarina ny montee en charge de 1 iany ny miakatra fa tsy oe miara-miakatra ny rh,vente etc,... fa zay tina iany
+
+-associena aminy qrcode = url et id=..... - le patient le makany aminy php iny
+-le url = id.../patient.....
+-raisinle php de manao endpoint
+
+-rehefa mbola tsisy qrcode de asiany donc apetraka any anaty repertoire le qrcode ohatra par rapport aminle patient, document cache, ny id fotsiny no sous-repertoire
+-apache tsotra no maka avec le url, qrcode
+
+
+clush:
+traitement page dynamique:
+problematique:
+-Resaka session  am serveur
+
+Solution:
+
+1->Partenaire fixe oui le serveur io foana nenazy ao am HAProxy (stcky sesion) alors any am serveur iany session
+2->Probleme Stoquage en memoire : stoquena any ivelany le session fa any ivelany ny stoquer persistaance de memoire anaty base de donnes ohatra le http session readis(systeme de caching manao be)
+

@@ -1,0 +1,27 @@
+
+sedra@sedra:~/Documents/FRAMEWORK/squelette-patient/squelette$ rm -r /usr/local/cdn/patient/*/qrcode
+sedra@sedra:~/Documents/FRAMEWORK/squelette-patient/squelette$ ./qrcode.sh
+Usage : ./qrcode.sh <login> <motDePasse>   (compte MEDECIN)
+sedra@sedra:~/Documents/FRAMEWORK/squelette-patient/squelette$ ./qrcode.sh medecin medecin123
+Les QR codes ouvriront : http://192.168.245.104/patient/[id]
+Connexion au backend http://localhost:8080/app ...
+3 patient(s) recupere(s).
+  patient 1 : cree   http://192.168.245.104/patient/1 -> /usr/local/cdn/patient/1/qrcode/1-qrcode.jpg
+  patient 2 : cree   http://192.168.245.104/patient/2 -> /usr/local/cdn/patient/2/qrcode/2-qrcode.jpg
+  patient 3 : cree   http://192.168.245.104/patient/3 -> /usr/local/cdn/patient/3/qrcode/3-qrcode.jpg
+Termine : 3 QR code(s) cree(s).
+sedra@sedra:~/Documents/FRAMEWORK/squelette-patient/squelette$ ./deploy.sh
+>> Compilation (javac -parameters : indispensable pour le binding par nom)
+Note: src/main/java/mg/itu/servlet/FrontControllerServlet.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+>> Assemblage
+>> Deploiement dans /opt/tomcat/webapps/app
+Using CATALINA_BASE:   /opt/tomcatww
+Using CATALINA_HOME:   /opt/tomcat
+Using CATALINA_TMPDIR: /opt/tomcat/temp
+Using JRE_HOME:        /usr
+Using CLASSPATH:       /opt/tomcat/bin/bootstrap.jar:/opt/tomcat/bin/tomcat-juli.jar
+Using CATALINA_OPTS:   0
+Tomcat started.
+>> Termine : http://localhost:8080/app/
+sedra@sedra:~/Documents/FRAMEWORK/squelette-patient/squelette$ 

@@ -68,42 +68,32 @@ public class QrRegles {
      */
     public static String adresseReseau() {
 
-        String autre = null;
+    String voulue = env("QR_INTERFACE", null);
 
-        try {
-            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+    try {
+        for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
 
-                String nom = ni.getName();
+            String nom = ni.getName();
 
-                if (!ni.isUp() || ni.isLoopback() || ni.isVirtual()
-                        || nom.startsWith("docker") || nom.startsWith("veth")
-                        || nom.startsWith("br-") || nom.startsWith("virbr")
-                        || nom.startsWith("tun") || nom.startsWith("tap")) {
-                    continue;
-                }
+            boolean choisie = voulue != null ? nom.equals(voulue) : nom.startsWith("wl");
 
-                for (InetAddress a : Collections.list(ni.getInetAddresses())) {
+            if (!choisie || !ni.isUp()) {
+                continue;
+            }
 
-                    if (!(a instanceof Inet4Address) || a.isLoopbackAddress() || a.isLinkLocalAddress()) {
-                        continue;
-                    }
+            for (InetAddress a : Collections.list(ni.getInetAddresses())) {
 
-                    if (a.isSiteLocalAddress()) {
-                        return a.getHostAddress();      // 192.168.x.x, 10.x.x.x, 172.16-31.x.x
-                    }
-
-                    if (autre == null) {
-                        autre = a.getHostAddress();
-                    }
+                if (a instanceof Inet4Address && !a.isLoopbackAddress() && !a.isLinkLocalAddress()) {
+                    return a.getHostAddress();      // ex. 192.168.245.104
                 }
             }
-        } catch (Exception e) {
-            // interfaces illisibles : on retombe sur localhost
         }
-
-        return autre;
+    } catch (Exception e) {
+        // interfaces illisibles : on retombe sur localhost
     }
 
+    return null;
+}
     private static String env(String nom, String defaut) {
 
         String v = System.getenv(nom);
