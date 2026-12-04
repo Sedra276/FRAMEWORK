@@ -1,0 +1,11 @@
+# Fichiers compiles
+build/
+*.class
+
+# Fichiers temporaires
+*.log
+*.tmp
+
+# Configuration locale et secrets
+.env
+.env.*
