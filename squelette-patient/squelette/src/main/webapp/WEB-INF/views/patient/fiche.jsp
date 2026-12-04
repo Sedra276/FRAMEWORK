@@ -29,9 +29,11 @@
         <h2>QR code</h2>
         <% if (qr != null) { %>
             <img src="<%= qr %>" alt="QR code du patient <%= p.getId() %>" width="220" height="220">
-            <p class="muted">Scanner ce code ouvre /patient/<%= p.getId() %></p>
+            <p class="muted">Scanner ce code ouvre la fiche publique du patient n&deg;<%= p.getId() %></p>
         <% } else { %>
-            <p class="muted">QR code pas encore genere.<br>Lancer le programme autonome : <code>./qrcode.sh</code></p>
+            <p class="muted">QR code en cours de creation...<br>
+            Il est fabrique par le programme autonome (<code>./qr-worker.sh</code>) :
+            <a href="<%= ctx %>/patient/fiche?id=<%= p.getId() %>">actualiser</a></p>
         <% } %>
     </div>
 </div>

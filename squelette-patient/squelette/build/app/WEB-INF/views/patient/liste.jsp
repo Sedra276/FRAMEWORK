@@ -23,7 +23,7 @@
         <td><%= Html.e(p.getSexe()) %></td>
         <td><%= Html.e(p.getTelephone()) %></td>
         <td>
-            <a class="btn small" href="<%= ctx %>/patient/<%= p.getId() %>">Fiche + QR</a>
+            <a class="btn small" href="<%= ctx %>/patient/fiche?id=<%= p.getId() %>">Fiche + QR</a>
             <a class="btn small sec" href="<%= ctx %>/patient/modifier?id=<%= p.getId() %>">Modifier</a>
             <form class="inline" method="post" action="<%= ctx %>/patient/supprimer" onsubmit="return confirm('Supprimer ce patient ?')">
                 <input type="hidden" name="id" value="<%= p.getId() %>">

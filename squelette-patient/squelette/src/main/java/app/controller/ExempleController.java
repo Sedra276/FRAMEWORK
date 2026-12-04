@@ -19,7 +19,6 @@ import mg.itu.view.ModelAndView;
  *   liste (GET)  -> nouveau (GET) / modifier (GET) -> enregistrer (POST) -> redirect liste
  *   supprimer (POST)
  * Mince : pas de SQL, pas de regle metier (c'est le service).
- * @Singleton : une seule instance -> aucun etat utilisateur dans les attributs.
  * @Auth sur la classe : toutes les actions exigent d'etre connecte ;
  * une @Auth sur une methode remplace celle de la classe.
  */

@@ -14,7 +14,7 @@ import mg.itu.view.ModelAndView;
 
 @Controller
 @Singleton
-@Auth
+@Auth(roles = {Roles.ADMIN, Roles.USER, Roles.MEDECIN, Roles.PATIENT})   // pas SERVICE
 public class DashboardController {
 
     private final ExempleService exemples = new ExempleService();
@@ -27,7 +27,7 @@ public class DashboardController {
         Integer patientId = session.get("patientId", Integer.class);
 
         if (Roles.PATIENT.equals(session.get("role", String.class)) && patientId != null) {
-            return Vues.redirect("/patient/" + patientId);
+            return Vues.redirect("/patient/fiche?id=" + patientId);
         }
 
         ModelAndView mv = new ModelAndView("dashboard");

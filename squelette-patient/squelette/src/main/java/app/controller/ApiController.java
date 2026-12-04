@@ -7,8 +7,8 @@ import app.service.ExempleService;
 import app.util.Roles;
 import mg.itu.annotation.Auth;
 import mg.itu.annotation.Controller;
-import mg.itu.annotation.RestAPI;
 import mg.itu.annotation.Singleton;
+import mg.itu.annotation.RestAPI;
 import mg.itu.annotation.UrlMapping;
 import mg.itu.http.HttpMethode;
 

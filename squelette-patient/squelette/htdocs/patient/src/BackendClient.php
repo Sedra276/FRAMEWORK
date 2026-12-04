@@ -14,13 +14,13 @@ class BackendClient
     }
 
     /**
-     * Fiche d'un patient : GET /api/patients/{id}
+     * Fiche d'un patient : GET /api/patients/fiche?id=...
      * Retourne un tableau (niveau "public" ou "complet"), ou null si le backend est injoignable.
      * Patient inconnu -> ['erreur' => 'introuvable'].
      */
     public function fiche(int $id, ?string $jsessionid): ?array
     {
-        $reponse = $this->requete('GET', '/api/patients/' . $id, null, $jsessionid);
+        $reponse = $this->requete('GET', '/api/patients/fiche?id=' . $id, null, $jsessionid);
 
         if ($reponse === null || $reponse['status'] !== 200) {
             return null;

@@ -9,6 +9,8 @@ public class Roles {
     public static final String USER = "USER";
     public static final String MEDECIN = "MEDECIN";
     public static final String PATIENT = "PATIENT";
+    /** Compte technique du programme autonome (QR codes) : acces a l'API interne SEULEMENT. */
+    public static final String SERVICE = "SERVICE";
 
     private Roles() {
     }

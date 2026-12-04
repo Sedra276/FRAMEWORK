@@ -21,7 +21,7 @@ public class AuthController {
     /** Seule destination de retour acceptee : une fiche patient (evite la redirection ouverte). */
     private static String retourValide(String retour) {
 
-        return retour != null && retour.matches("/patient/\\d+") ? retour : null;
+        return retour != null && retour.matches("/patient/fiche\\?id=\\d+") ? retour : null;
     }
 
     @UrlMapping(url = "/login", method = HttpMethode.GET)

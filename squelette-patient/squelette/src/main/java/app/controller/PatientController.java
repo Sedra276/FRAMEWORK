@@ -11,22 +11,24 @@ import app.util.Roles;
 import app.util.Vues;
 import mg.itu.annotation.Auth;
 import mg.itu.annotation.Controller;
-import mg.itu.annotation.RestAPI;
 import mg.itu.annotation.Singleton;
+import mg.itu.annotation.RestAPI;
 import mg.itu.annotation.UrlMapping;
 import mg.itu.http.HttpMethode;
 import mg.itu.http.MapSession;
 import mg.itu.view.ModelAndView;
 
 /**
- * Gestion des patients.
+ * Gestion des patients (back-office Java + API consommee par la page PHP du QR code).
  *
  *   MEDECIN      : liste, creation, modification, suppression, API getAll
- *   PATIENT      : sa propre fiche complete (/patient/{id})
- *   PUBLIC       : fiche publique (etat civil) via le QR code (/patient/{id})
+ *   PATIENT      : sa propre fiche complete (/patient/fiche?id=...)
+ *   PUBLIC       : etat civil seulement, via l'API publique /api/patients/fiche?id=...
  *
- * Pas de @Auth sur la classe : /patient/{id} doit rester accessible sans
- * connexion (c'est l'URL du QR code). Chaque autre action declare son @Auth.
+ * Pas de @Auth sur la classe : la fiche et son API restent accessibles sans connexion
+ * (le niveau de detail depend de qui regarde). Chaque autre action declare son @Auth.
+ * Le framework (framework.jar) ne gere pas les variables de chemin : l'id passe en ?id=...
+ * (l'URL propre /patient/12 du QR code est geree par la page PHP).
  */
 @Controller
 @Singleton
@@ -44,12 +46,12 @@ public class PatientController {
     }
 
     /**
-     * API d'UN patient, appelee par la page PHP du QR code (qui renvoie le cookie de session
+     * API d'UN patient (/api/patients/fiche?id=12), appelee par la page PHP du QR code (qui renvoie le cookie de session
      * si la personne s'est connectee). Publique : la reponse ne contient que ce que l'appelant
      * a le droit de voir. Patient inconnu -> {"erreur":"introuvable"}.
      */
     @RestAPI
-    @UrlMapping(url = "/api/patients/{id}", method = HttpMethode.GET)
+    @UrlMapping(url = "/api/patients/fiche", method = HttpMethode.GET)
     public Map<String, Object> apiFiche(int id, MapSession session) {
 
         Map<String, Object> fiche = service.fichePourApi(
@@ -97,18 +99,21 @@ public class PatientController {
     public ModelAndView enregistrer(Patient patient, String login, String motDePasse, MapSession session) {
 
         boolean creation = patient.getId() == 0;
-        int id;
+        PatientService.Enregistrement resultat;
 
         try {
-            id = service.enregistrer(patient, login, motDePasse);
+            resultat = service.enregistrer(patient, login, motDePasse);
         } catch (MetierException e) {
             return form(patient, e.getMessage(), login);
         }
 
         String message = "Patient enregistre.";
 
-        if (creation && !service.qrCodeExiste(id)) {
-            message += " Attention : QR code non genere (droits sur /usr/local/cdn ?), voir ./qrcode.sh";
+        if (creation) {
+            message += resultat.isEvenementEnvoye()
+                    ? " Son QR code est en cours de creation."
+                    : " Attention : le message 'patient cree' n'a pas pu etre envoye (broker arrete ?), "
+                    + "le QR code sera cree au prochain demarrage du programme autonome.";
         }
 
         return Vues.redirect("/patient/liste", session, message);
@@ -127,10 +132,10 @@ public class PatientController {
     }
 
     /**
-     * URL du QR code : /patient/{id}  (variable de chemin, voir mg.itu.util.PathMatcher).
+     * Fiche dans le back-office : /patient/fiche?id=12
      * Publique : le niveau de detail depend de qui regarde.
      */
-    @UrlMapping(url = "/patient/{id}", method = HttpMethode.GET)
+    @UrlMapping(url = "/patient/fiche", method = HttpMethode.GET)
     public ModelAndView fiche(int id, MapSession session) {
 
         Patient p = service.findById(id);

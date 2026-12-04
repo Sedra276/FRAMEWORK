@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,7 +17,7 @@ import app.model.Patient;
 import app.model.Utilisateur;
 import app.util.Cdn;
 import app.util.MetierException;
-import app.util.QrCodeGenerateur;
+import app.broker.PatientEvenements;
 import app.util.Roles;
 import app.util.Securite;
 
@@ -94,22 +95,41 @@ public class PatientService {
         return fiche;
     }
 
-    /** Cree si id = 0, sinon modifie. Retourne l'id. */
-    public int enregistrer(Patient p) {
-        return enregistrer(p, null, null);
+    /** Resultat d'un enregistrement : l'id du patient, et si le message "patient cree" est parti. */
+    public static class Enregistrement {
+
+        private final int id;
+        private final boolean evenementEnvoye;
+
+        Enregistrement(int id, boolean evenementEnvoye) {
+            this.id = id;
+            this.evenementEnvoye = evenementEnvoye;
+        }
+
+        public int getId() {
+            return id;
+        }
+
+        /** true si le broker a confirme la reception (ou s'il s'agit d'une modification : rien a envoyer). */
+        public boolean isEvenementEnvoye() {
+            return evenementEnvoye;
+        }
     }
 
     /**
-     * A la creation seulement : si un login est donne, un compte PATIENT lie a la fiche
-     * est cree en meme temps.
+     * Cree si id = 0, sinon modifie.
+     * A la CREATION : le patient est d'abord enregistre en base, PUIS un message "patient.cree"
+     * est envoye au broker. C'est le programme autonome qui, en recevant ce message, fabrique le
+     * QR code (le site ne fabrique plus rien lui-meme). Si le broker est arrete, le patient est
+     * quand meme enregistre : le programme autonome rattrape au prochain demarrage.
      */
-    public int enregistrer(Patient p, String login, String motDePasse) {
+    public Enregistrement enregistrer(Patient p, String login, String motDePasse) {
 
         valider(p);
 
         if (p.getId() > 0) {
             dao.update(p);
-            return p.getId();
+            return new Enregistrement(p.getId(), true);
         }
 
         boolean avecCompte = login != null && !login.trim().isEmpty();
@@ -119,9 +139,6 @@ public class PatientService {
         }
 
         int id = dao.insert(p);
-
-        // regle : chaque nouveau patient recoit tout de suite son QR code (voir QrRegles)
-        genererQrCode(id);
 
         if (avecCompte) {
 
@@ -135,27 +152,29 @@ public class PatientService {
             utilisateurs.insert(u);
         }
 
-        return id;
-    }
+        boolean envoye = PatientEvenements.patientCree(id);
 
-    /**
-     * Cree le QR code du patient s'il n'existe pas. Ne fait jamais echouer l'enregistrement :
-     * si le dossier n'est pas ecriture-autorise, le patient existe quand meme et le QR sera
-     * cree plus tard par ./qrcode.sh. Retourne true si le QR existe apres l'appel.
-     */
-    public boolean genererQrCode(int id) {
-
-        try {
-            QrCodeGenerateur.genererSiAbsent(id);
-        } catch (Exception | LinkageError e) {
-            System.err.println("[QR] patient " + id + " : QR non genere (" + e + ")");
-        }
-
-        return qrCodeExiste(id);
+        return new Enregistrement(id, envoye);
     }
 
     public boolean qrCodeExiste(int id) {
         return Files.exists(Cdn.qrCode(id));
+    }
+
+    /** Pour l'API interne : les id de tous les patients (rien d'autre : pas de donnees personnelles). */
+    public List<Integer> ids() {
+
+        List<Integer> ids = new ArrayList<>();
+
+        for (Patient p : dao.findAll()) {
+            ids.add(p.getId());
+        }
+
+        return ids;
+    }
+
+    public boolean existe(int id) {
+        return dao.findById(id) != null;
     }
 
     public void supprimer(int id) {

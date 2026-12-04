@@ -1,5 +1,6 @@
 #!/bin/bash
-# Compile le framework + l'application, construit le WAR eclate et le deploie dans Tomcat.
+# Compile l'application CONTRE lib/framework.jar (le framework n'est plus dans les sources),
+# construit le WAR eclate et le deploie dans Tomcat.
 #   ./deploy.sh              -> deploie dans /opt/tomcat
 #   TOMCAT=/autre ./deploy.sh
 #   APP=ROOT ./deploy.sh    -> site a la racine (http://localhost:8080/ sans /app)
@@ -18,7 +19,7 @@ if ! unzip -l "$TOMCAT"/lib/servlet-api.jar 2>/dev/null | grep -q "jakarta/servl
     exit 1
 fi
 
-for j in gson postgresql core javase; do
+for j in framework gson postgresql amqp-client slf4j-api; do
     ls lib/$j*.jar >/dev/null 2>&1 || { echo "ERREUR : lib/$j*.jar manquant (voir lib/LISEZMOI.txt)"; exit 1; }
 done
 
@@ -32,7 +33,8 @@ javac -parameters -encoding UTF-8 -cp "lib/*:$TOMCAT/lib/*" -d "$OUT/WEB-INF/cla
 echo ">> Assemblage"
 cp -r src/main/webapp/. "$OUT/"
 cp src/main/xml/web.xml "$OUT/WEB-INF/web.xml"
-cp lib/gson*.jar lib/postgresql*.jar lib/core*.jar lib/javase*.jar "$OUT/WEB-INF/lib/"
+# dans le WAR : framework, gson, driver PostgreSQL, client RabbitMQ (ZXing reste cote programme autonome)
+cp lib/framework*.jar lib/gson*.jar lib/postgresql*.jar lib/amqp-client*.jar lib/slf4j-api*.jar "$OUT/WEB-INF/lib/"
 
 echo ">> Deploiement dans $TOMCAT/webapps/$APP"
 "$TOMCAT/bin/shutdown.sh" >/dev/null 2>&1 || true

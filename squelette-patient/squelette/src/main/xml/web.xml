@@ -56,8 +56,25 @@
         <param-value>postgres</param-value>
     </context-param>
 
+    <!-- ===== Message broker RabbitMQ (voir README) : le mot de passe est a mettre ICI ===== -->
+    <context-param>
+        <param-name>broker-host</param-name>
+        <param-value>localhost</param-value>
+    </context-param>
+    <context-param>
+        <param-name>broker-user</param-name>
+        <param-value>patients</param-value>
+    </context-param>
+    <context-param>
+        <param-name>broker-password</param-name>
+        <param-value>NUz3miNXlMCf2CMaZME5Rlxp/SicBTLB</param-value>
+    </context-param>
+
     <listener>
         <listener-class>mg.itu.servlet.FrontControllerListener</listener-class>
+    </listener>
+    <listener>
+        <listener-class>app.broker.BrokerListener</listener-class>
     </listener>
 
     <servlet>

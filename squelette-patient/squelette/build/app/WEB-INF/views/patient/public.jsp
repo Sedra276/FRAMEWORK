@@ -16,7 +16,7 @@
     <hr>
     <% if (!connecte) { %>
         <p class="muted">Le dossier complet est reserve au medecin et au patient.</p>
-        <p><a class="btn" href="<%= ctx %>/login?retour=/patient/<%= p.getId() %>">Se connecter pour voir le dossier complet</a></p>
+        <p><a class="btn" href="<%= ctx %>/login?retour=/patient/fiche?id=<%= p.getId() %>">Se connecter pour voir le dossier complet</a></p>
     <% } else { %>
         <p class="muted">Votre compte n'a pas acces au dossier complet de ce patient.</p>
     <% } %>

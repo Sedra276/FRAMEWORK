@@ -1,4 +1,6 @@
-package app.util;
+package app.qrcode;
+
+import app.util.Cdn;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;

@@ -1,117 +1,79 @@
-# Squelette d'application web sur le mini framework mg.itu
+# Squelette patient : framework.jar + message broker (RabbitMQ)
 
-Le framework (`src/main/java/mg/itu`) est celui de ton zip, avec **une seule extension** : les variables de chemin `/patient/{id}` (nouveau fichier `util/PathMatcher.java` + 3 petits changements dans `FrontControllerServlet`). Tout le reste est inchangé.
-L'application est dans `src/main/java/app` : un login + un module exemple (CRUD complet) à dupliquer.
+Le framework n'est plus dans les sources : le projet se compile CONTRE `lib/framework.jar`
+(@Controller, @UrlMapping, @RestAPI, @Auth, @Singleton, ModelAndView, MapSession, ObjectBinder...).
+Le jar fourni est celui qui contient @Singleton (framework_1.jar, renomme framework.jar) : les controleurs sans etat sont @Singleton.
+Rien dans le framework, dans la persistance (Db, PatientDao) ni dans la table `patient` n'a ete modifie.
 
-## Projet patients + QR code
+## Architecture en tiers (processus separes)
+
 ```
-Scan / ouverture du QR  ->  http://localhost/patient/{id}   (Apache, dossier htdocs/patient/)
-                                          |  GET /api/patients/{id}  (+ cookie de session si connecte)
-                                          v
-                                      backend Java (mini framework)  http://localhost:8080/app   (deploy.sh)
-                                          -> "public" (etat civil) ou "complet" (+ telephone, adresse) selon QUI appelle
+ Navigateur / telephone  --scan du QR-->  http://localhost/patient/{id}
 
-./qrcode.sh <login> <mdp>  -> programme autonome (rattrapage) : login medecin -> GET /api/patients (PatientController.getAll)
-                              -> cree le QR des patients qui n'en ont pas -> /usr/local/cdn/patient/{id}/qrcode/{id}-qrcode.jpg
-                              -> le QR contient http://localhost/patient/{id} (option : QR_BASE_URL=auto = IP du reseau, pour un telephone)
+ [1 PRESENTATION]  Apache + PHP        htdocs/patient/           affiche la fiche (aucune regle metier)
+        | HTTP  GET /api/patients/fiche?id=12   (+ cookie de session si la personne est connectee)
+        v
+ [2 APPLICATION]   Tomcat + framework.jar      back-office JSP + API ; decide qui voit quoi
+        |  SQL (persistance inchangee)          |  message {"type":"patient.cree","id":12}
+        v                                       v
+ [5 DONNEES]  PostgreSQL               [3 MESSAGERIE]  RabbitMQ : exchange "patients" -> file "qrcode"
+                                                |
+                                                v
+                                       [4 PROGRAMME AUTONOME]  ./qr-worker.sh
+                                          - verifie "ce patient existe ?" par l'API INTERNE (compte SERVICE)
+                                          - fabrique le JPG : /usr/local/cdn/patient/{id}/qrcode/{id}-qrcode.jpg
 ```
-Les droits (qui voit quoi) sont decides UNE seule fois, dans le backend Java (`PatientService.peutVoirDossier`) ;
-la page PHP affiche simplement ce que l'API lui renvoie.
+Le programme autonome ne touche JAMAIS la base : il ne connait que le message (l'id) et l'API interne.
+Le site ne fabrique plus le QR : il enregistre le patient PUIS envoie le message (`PatientService`).
 
-| Qui | Peut faire |
-|---|---|
-| PUBLIC (non connecte, scan du QR) | voir l'etat civil sur `/patient/{id}` (pas le telephone ni l'adresse) |
-| PATIENT | voir sa propre fiche complete (PHP et Java) + son QR code |
-| MEDECIN | liste, creation (avec compte patient optionnel), modification, suppression, API `/api/patients` |
-| ADMIN / USER | modules de demonstration (Exemple, Outils) seulement ; ADMIN seul pour Exemple |
-
-Comptes de depart : `medecin/medecin123`, `patient1/patient123` (fiche n°1), `admin/admin123`, `user/user123`.
-
-Regles du QR code (fixes, definies dans `util/QrRegles.java`) :
-1. chaque patient recoit son QR code **automatiquement a sa creation** (`PatientService.enregistrer`) ;
+## Regles du QR code (fixes, `src/worker/java/app/qrcode/QrRegles.java`)
+1. un patient = UN QR code, cree a la reception du message `patient.cree` ;
 2. contenu : `http://localhost/patient/{id}` ; fichier : `/usr/local/cdn/patient/{id}/qrcode/{id}-qrcode.jpg` ;
-3. un QR existant n'est **jamais** recree ni modifie (modifier un patient ne change pas son QR) ;
-4. `./qrcode.sh` ne sert qu'a rattraper les patients sans QR (il ne touche pas aux autres).
+3. un QR existant n'est JAMAIS recree ni modifie ;
+4. rattrapage au demarrage du programme : les patients sans QR (message rate, programme arrete) sont completes.
+Reglages : `QR_BASE_URL` (defaut `http://localhost`, `auto` = IP du wifi), `QR_CHEMIN`, `QR_INTERFACE`, `CDN_DIR`.
 
-Mise en route :
-1. dossier des QR (une seule fois, `/usr/local` appartient a root) :
-   `sudo mkdir -p /usr/local/cdn && sudo chown -R $USER:$USER /usr/local/cdn`
-   (si Tomcat tourne avec un autre utilisateur, voir `ps -o user= -C java`, et faire `sudo chmod -R a+rwX /usr/local/cdn`)
-2. mettre `gson`, `postgresql`, `core-*.jar` et `javase-*.jar` (ZXing) dans `lib/`
-3. `psql -d appdb -f sql/schema.sql`  (recree les tables)
-4. `./deploy.sh`  (backend Java : http://localhost:8080/app)
-5. copier le dossier `htdocs/patient/` dans le `htdocs` d'Apache (XAMPP : `/opt/lampp/htdocs/patient`) ; si le backend n'est pas sur `http://localhost:8080/app`, changer `config.php`
-6. creer un patient dans le backend (menu Patients) : son QR apparait sur sa fiche ; ouvrir `http://localhost/patient/{id}` dans un autre navigateur
-   (pour les patients deja existants : `./qrcode.sh medecin medecin123`)
-   Variables : `QR_BASE_URL` defaut `http://localhost` (`auto` = IP du reseau, ou `http://192.168.1.20`), `QR_CHEMIN` defaut `/patient`, `CDN_DIR` defaut `/usr/local/cdn`, `QR_API_URL` defaut `http://localhost:8080/app`
-
-Dossier `htdocs/patient/` (meme esprit MVC) : `index.php` (routeur) -> `src/PatientController.php` -> `src/BackendClient.php` (acces au backend) -> `views/*.php`.
-
-## Structure
-```
-squelette/
-├── deploy.sh                 compile (javac -parameters) + déploie dans /opt/tomcat
-├── lib/                      gson, postgresql (servlet-api vient de Tomcat)
-├── sql/schema.sql            utilisateur (login) + exemple
-└── src/main/
-    ├── java/
-    │   ├── mg/itu/           FRAMEWORK (ne pas toucher)
-    │   └── app/
-    │       ├── controller/   Home, Auth, Dashboard, Exemple, Api, Outils, CompteurSingleton
-    │       ├── service/      AuthService, ExempleService   (règles métier)
-    │       ├── dao/          UtilisateurDao, ExempleDao    (SQL seulement)
-    │       ├── model/        Utilisateur, Exemple
-    │       └── util/         Db, Html, Vues, Roles, Securite, MetierException
-    ├── webapp/css/style.css
-    ├── webapp/WEB-INF/views/ login, dashboard, redirect, includes/, exemple/, outils/
-    └── xml/web.xml           base-package, view-prefix, clés de session, upload, base de données
-```
-
-## Ajouter un module (ex: Produit) = dupliquer "Exemple"
-1. `sql/schema.sql` : copier la table `exemple`, renommer, changer les colonnes.
-2. `model/Produit` : un attribut + getter/setter par colonne (dates en `String`).
-3. `dao/ProduitDao` : requêtes SQL (garder le motif `SELECT` + `map`).
-4. `service/ProduitService` : `valider(...)` + `enregistrer`, `supprimer`.
-5. `controller/ProduitController` : changer le nom, les URLs (`/produit/...`) et les vues.
-6. `views/produit/liste.jsp` et `form.jsp` : changer les champs.
-7. `includes/header.jsp` : ajouter le lien du menu.
-Rien à modifier dans le framework ni dans `web.xml`.
-
-## Ce que tu changes pour un nouveau projet
-| Où | Quoi |
+## Securite
+| Element | Protection |
 |---|---|
-| `web.xml` | `base-package` (si tu renommes `app`), `db-url`, `db-user`, `db-password`, `upload-path` |
-| `deploy.sh` | `APP=app` (nom du dossier dans webapps) |
-| `util/Roles.java` | tes rôles |
-| `sql/schema.sql` | tes tables + comptes de départ |
+| API interne `/api/interne/...` | role `SERVICE` seulement (compte `qrbot`) ; ne rend que des id et "existe oui/non" ; ce compte n'ouvre aucune autre page |
+| API `/api/patients` (tout) | role `MEDECIN` |
+| API `/api/patients/fiche?id=` (page PHP) | publique, mais ne rend que ce que l'appelant a le droit de voir (public : etat civil ; medecin / patient lui-meme : tout) |
+| Messages du broker | ne contiennent que l'id ; le programme verifie l'existence avant d'agir (un faux message ne cree rien) |
+| RabbitMQ | utilisateur dedie `patients`, droits limites a l'exchange `patients` et la file `qrcode`, pas de compte `guest`, mot de passe obligatoire (aucune valeur par defaut) |
+| Compte `qrbot` | pas livre dans schema.sql : cree par `./creer-service.sh` (mot de passe demande, jamais ecrit dans un fichier) |
+Roles : ADMIN, USER (modules de demonstration), MEDECIN, PATIENT, SERVICE. Visiteur non connecte = PUBLIC.
+Comptes de demonstration : `medecin/medecin123`, `patient1/patient123` (fiche 1), `admin/admin123`, `user/user123` -> a changer hors demo.
 
-## Chemin d'une requête
-Formulaire -> FrontControllerServlet -> Controller (mince) -> Service (règles) -> Dao (SQL)
--> `ModelAndView("dossier/page")` -> `WEB-INF/views/dossier/page.jsp`
+## Mise en route
+1. **Dossier des QR** : `sudo mkdir -p /usr/local/cdn && sudo chown -R $USER:$USER /usr/local/cdn`
+   (le programme y ecrit ; Tomcat n'a besoin que de le lire : `chmod -R a+rX /usr/local/cdn`)
+2. **Jars** dans `lib/` : voir `lib/LISEZMOI.txt` (framework.jar + gson + postgresql + amqp-client + slf4j-api ; ZXing pour le programme).
+3. **RabbitMQ** :
+   ```
+   sudo apt install rabbitmq-server
+   sudo rabbitmqctl add_user patients 'UN_BON_MOT_DE_PASSE'
+   sudo rabbitmqctl set_permissions -p / patients '^(patients|qrcode)$' '^(patients|qrcode)$' '^(patients|qrcode)$'
+   sudo rabbitmqctl delete_user guest
+   ```
+4. **Base** : `psql -d appdb -f sql/schema.sql` (recree les tables), puis `./creer-service.sh` (compte `qrbot`).
+5. **Site** : mettre le mot de passe RabbitMQ dans `src/main/xml/web.xml` (`broker-password`), puis `./deploy.sh`
+   (backend : http://localhost:8080/app).
+6. **Page PHP** : copier `htdocs/patient/` dans le `htdocs` d'Apache.
+7. **Programme autonome** : `./qr-worker.sh` (demande le mot de passe de `qrbot` et celui de RabbitMQ ; ou variables
+   `QR_SERVICE_PASSWORD` et `RABBITMQ_PASSWORD`). Autres : `QR_API_URL` (defaut `http://localhost:8080/app`), `RABBITMQ_HOST`...
+8. Creer un patient (menu Patients) : le message part, le QR apparait sur sa fiche en 1 ou 2 secondes ;
+   ouvrir `http://localhost/patient/{id}`.
 
-## Où voir chaque sprint
-| Sprint | Où |
-|---|---|
-| @Controller, @UrlMapping, GET/POST | tous les contrôleurs (`/login` en GET et en POST) |
-| ModelAndView + JSP | toutes les pages, `view-prefix`/`view-suffix` dans web.xml |
-| 6 @RestAPI | `ApiController` |
-| 7/8 binding objet | `ExempleController.enregistrer(Exemple exemple, ...)` : champs `exemple.nom` |
-| 8 upload MapFile + config | champ `fichier`, `upload-path` lu par `FrameworkConfig` |
-| 9 MapSession | `AuthController`, `/outils/session` (2 navigateurs) |
-| 10 / 10 bis @Auth | classe ou méthode, `@Auth(roles = {...})`, clés lues dans web.xml |
-| 12 variables de chemin | `PatientController.fiche` : `@UrlMapping(url = "/patient/{id}")` + `int id` |
-| 11 @Singleton | contrôleurs CRUD, démo `/outils/compteur-singleton` vs `/outils/compteur-requete` |
+## Comportements verifies
+- patient cree -> message -> QR cree ; message pour un patient inconnu ou illisible -> ignore, aucun QR ;
+- RabbitMQ arrete pendant la creation : le patient est quand meme enregistre, un avertissement s'affiche, le QR est cree au prochain demarrage du programme ;
+- programme eteint : le message attend dans la file (persistante) et est traite au redemarrage ;
+- site arrete : le message est remis dans la file et retente toutes les 5 s.
 
-## Règles d'or (déduites du code du framework)
-- `javac -parameters` obligatoire (sinon `arg0`, `arg1`...) : `deploy.sh` le fait.
-- Classes de l'app dans `WEB-INF/classes` (le scan lit un dossier, pas un jar).
-- URL **exacte** : pas de `/produit/{id}` -> `?id=3`. Seuls GET et POST existent (suppression = POST).
-- **Pas de Date dans le binding** : dates en `String` "AAAA-MM-JJ", le SQL fait `?::date`.
-- Paramètre absent : `int` = 0, `String`/objet/`MapFile` = null.
-- Redirection après un POST réussi : `Vues.redirect(...)` (le framework n'en a pas).
-- Contrôleur normal = nouvelle instance par requête ; `@Singleton` = une instance partagée (pas d'état utilisateur : utiliser MapSession).
-- Constructeur sans argument obligatoire ; services et DAO créés avec `new`.
-- `@RestAPI` : JSON, et 401 (pas de redirection) si non connecté.
-- Les JSP affichent seulement ; toujours `Html.e(...)` pour du texte saisi.
-
-Comptes : `admin/admin123`, `user/user123`. Tomcat 10+ requis (jakarta.servlet).
+## Limites connues
+- framework.jar n'a pas de variables de chemin (/patient/{id}) : l'id passe en `?id=` cote Java ; l'URL propre `/patient/12` est faite par la page PHP (.htaccess).
+- les controleurs @Singleton sont partages entre tous les utilisateurs : aucun champ propre a un utilisateur dedans (les services utilises sont sans etat).
+- un message qui echoue toujours (ex. droits du dossier) est retente sans fin et bloque la file derriere lui : corriger la cause.
+- un seul programme autonome a la fois est prevu (plusieurs marcheraient : RabbitMQ repartit les messages).
+- le mot de passe RabbitMQ est dans web.xml : pour la production, le mettre dans l'environnement de Tomcat (`RABBITMQ_PASSWORD`).
